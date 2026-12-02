@@ -42,7 +42,7 @@ th{color:var(--mu);font-weight:600;font-size:12px}
 <div class="card"><div class="tw"><table><thead><tr><th>Componente</th><th>Cant.</th><th>Costo</th><th>IGV 18%</th><th>RC 3.5%</th><th>Total</th><th>% PV</th><th></th></tr></thead><tbody id="body"></tbody></table></div><div id="emp" class="empty">Aún no hay componentes en el combo.</div></div>
 <div class="card"><div class="sum">
 <div class="k"><span>Costo base</span><b id="sb">–</b></div><div class="k"><span>IGV 18%</span><b id="si">–</b></div><div class="k"><span>RC 3.5%</span><b id="sr">–</b></div><div class="k big"><span>Food Cost</span><b id="fc">–</b></div><div class="k"><span>IGV Subvención</span><b id="ss">–</b></div><div class="k big"><span>Food Cost Subvencionado</span><b id="fs">–</b></div><div class="k"><span>Comisión</span><b id="sm">–</b></div><div class="k big"><span>Food Cost Total</span><b id="fcc">–</b></div></div>
-<p class="note">Food Cost = (costo + IGV 18% + RC 3.5%) ÷ precio de venta. Food Cost Subvencionado = (costo + IGV + RC + IGV subvención) ÷ (precio de venta + subvención). Comisión = precio de venta ÷ 1.215 × % comisión. Food Cost Total = (costo + IGV + RC + IGV subvención + comisión) ÷ (precio de venta + subvención). Costos: base de recetas (SAP), <span id="nd"></span> productos.</p>
+<p class="note">Food Cost = costo ÷ (precio de venta ÷ 1.215). Food Cost Subvencionado = costo ÷ (precio de venta ÷ 1.215 + subvención ÷ 1.18). Comisión = precio de venta ÷ 1.215 × % comisión. Food Cost Total = (costo + comisión) ÷ (precio de venta ÷ 1.215 + subvención ÷ 1.18). Costos: base de recetas (SAP), <span id="nd"></span> productos.</p>
 </div>
 <div class="card"><div class="pl">
 <div class="pr"><span class="op"></span><span>Venta neta</span><b id="rs1">–</b></div>
@@ -94,10 +94,10 @@ function render(){const pv=parseFloat(document.getElementById('pv').value)||0,su
  document.getElementById('emp').style.display=C.length?'none':'block';
  const ig=b*.18,rc=b*.035,igs=sub*.18,tot=b+ig+rc+igs,set=(id,v)=>document.getElementById(id).textContent=v;
  set('sb',C.length?money(b):'–');set('si',C.length?money(ig):'–');set('sr',C.length?money(rc):'–');
- set('ss',C.length?money(igs):'–');set('fc',C.length&&pv?((b+ig+rc)/pv*100).toFixed(2)+'%':'–');set('fs',C.length&&den?(tot/den*100).toFixed(2)+'%':'–');
- const gasto=tot+com;set('sm',C.length?money(com):'–');set('fcc',C.length&&den?(gasto/den*100).toFixed(2)+'%':'–');
+ set('ss',C.length?money(igs):'–');const dn=pv/1.215+sub/1.18;set('fc',C.length&&pv?(b/(pv/1.215)*100).toFixed(2)+'%':'–');set('fs',C.length&&dn>0?(b/dn*100).toFixed(2)+'%':'–');
+ const gasto=tot+com;set('sm',C.length?money(com):'–');set('fcc',C.length&&dn>0?((b+com)/dn*100).toFixed(2)+'%':'–');
  const vn=pv/1.215*tx,ce=b*tx,ub=vn-ce,cm1=com*tx,sb1=sub/1.18*tx,uai=ub-cm1+sb1,igv1=ig*tx,un=uai-igv1,okp=C.length&&tx>0&&pv>0;const rk=pv>0&&tx>0;set('rs1',rk?money2(vn):'–');set('rs2',rk?money2(sb1):'–');set('rs3',rk?money2(vn+sb1):'–');set('rs4',tx>0?tx.toLocaleString('en-US'):'–');set('pv1',okp?money2(vn):'–');set('pc1',okp?money2(ce):'–');set('pg1',okp?money2(ub):'–');set('pm1',okp?money2(cm1):'–');set('ps1',okp?money2(sb1):'–');set('pa1',okp?money2(uai):'–');set('pi1',okp?money2(igv1):'–');set('pu1',okp?money2(un):'–');set('pu2',okp&&(vn+sb1)?(un/(vn+sb1)*100).toFixed(2)+'%':'–');
- window.S={uai,igv1,upct:(vn+sb1)?un/(vn+sb1)*100:0,b,ig,rc,igs,tot,pv,sub,den,pct,com,gasto,tx,vn,ce,ub,cm1,sb1,un,okp}}
+ window.S={dn,uai,igv1,upct:(vn+sb1)?un/(vn+sb1)*100:0,b,ig,rc,igs,tot,pv,sub,den,pct,com,gasto,tx,vn,ce,ub,cm1,sb1,un,okp}}
 function showRes(){const q=document.getElementById('q').value,el=document.getElementById('res');
  found=q.trim()?search(q):[];el.innerHTML=found.length?'':(q.trim()?'<div class="empty">Sin resultados. Prueba con menos palabras.</div>':'');
  found.forEach((r,i)=>el.insertAdjacentHTML('beforeend',`<button class="r${i?'':' top'}" data-a="${i}"><span>${esc(r.n)}<small>${esc([r.p,r.t,r.z,r.v].filter(Boolean).join(' · '))}</small></span><b>${money(r.c)}</b></button>`))}
@@ -113,7 +113,7 @@ document.getElementById('pv').addEventListener('input',render);document.getEleme
  cm.addEventListener('input',()=>{const v=parseFloat(cm.value);O.forEach(([o,x])=>o.checked=v===x);render()})}
 document.getElementById('cl').onclick=()=>{C=[];render()};
 document.getElementById('cp').onclick=async()=>{const s=window.S;if(!C.length)return;
- const t=C.map(l=>`${l.q}× ${l.r.n}: ${money(ecost(l.r)*l.q)}`).join('\n')+`\nCosto base ${money(s.b)} | IGV ${money(s.ig)} | RC ${money(s.rc)}`+(s.sub?` | IGV subvención ${money(s.igs)}`:'')+(s.pv?`\nPrecio ${money(s.pv)} → Food Cost ${((s.b+s.ig+s.rc)/s.pv*100).toFixed(2)}%`:'')+(s.sub?`\nSubvención ${money(s.sub)} → Food Cost Subvencionado ${(s.tot/s.den*100).toFixed(2)}%`:'')+(s.pct?`\nComisión ${s.pct}% ${money(s.com)}`:'')+(s.den?`\nFood Cost Total ${(s.gasto/s.den*100).toFixed(2)}%`:'')+(s.okp?`\n${s.tx} transacciones\nVenta neta ${money2(s.vn)}\n− Costo de los productos (sin IGV ni RC) ${money2(s.ce)}\n= Utilidad bruta ${money2(s.ub)}\n− Comisión ${money2(s.cm1)}\n+ Subvenciones ${money2(s.sb1)}\n= Utilidad antes de impuestos ${money2(s.uai)}\n− IGV ${money2(s.igv1)}\n= Utilidad neta ${money2(s.un)}\nUtilidad neta % ${s.upct.toFixed(2)}%`:'');
+ const t=C.map(l=>`${l.q}× ${l.r.n}: ${money(ecost(l.r)*l.q)}`).join('\n')+`\nCosto base ${money(s.b)} | IGV ${money(s.ig)} | RC ${money(s.rc)}`+(s.sub?` | IGV subvención ${money(s.igs)}`:'')+(s.pv?`\nPrecio ${money(s.pv)} → Food Cost ${(s.b/(s.pv/1.215)*100).toFixed(2)}%`:'')+(s.sub?`\nSubvención ${money(s.sub)} → Food Cost Subvencionado ${(s.b/s.dn*100).toFixed(2)}%`:'')+(s.pct?`\nComisión ${s.pct}% ${money(s.com)}`:'')+(s.dn>0?`\nFood Cost Total ${((s.b+s.com)/s.dn*100).toFixed(2)}%`:'')+(s.okp?`\n${s.tx} transacciones\nVenta neta ${money2(s.vn)}\n− Costo de los productos (sin IGV ni RC) ${money2(s.ce)}\n= Utilidad bruta ${money2(s.ub)}\n− Comisión ${money2(s.cm1)}\n+ Subvenciones ${money2(s.sb1)}\n= Utilidad antes de impuestos ${money2(s.uai)}\n− IGV ${money2(s.igv1)}\n= Utilidad neta ${money2(s.un)}\nUtilidad neta % ${s.upct.toFixed(2)}%`:'');
  try{await navigator.clipboard.writeText(t);document.getElementById('msg').textContent='Copiado'}catch(e){document.getElementById('msg').textContent='No se pudo copiar'}};
 render();
 </script></body></html>
